@@ -2,7 +2,7 @@
 
 A to-do app for the phone home screen: daily habits that reset each morning, weekly objectives (some repeating every week), one-off tasks, a streak calendar, progress charts and affirmations.
 
-**Open it:** https://lukel00.github.io/todo-list/
+**Open it:** https://lukel00.github.io/Todo-list/
 
 ## Install on your phone
 
