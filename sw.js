@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached on install. The page itself is fetched
 // fresh when online (so updates arrive) and served from cache when offline.
-const CACHE = "todo-v1";
+const CACHE = "todo-v2";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icons/icon.svg", "icons/icon-32.png",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 

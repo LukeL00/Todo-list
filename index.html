@@ -59,6 +59,13 @@ header { display: flex; align-items: baseline; justify-content: space-between; g
 h1 { font-family: var(--display); font-weight: 700; font-size: 2rem; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
 .tally { color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .tally b { color: var(--ink); }
+.hright { display: flex; align-items: center; gap: 6px; }
+.sound { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); cursor: pointer; padding: 0; display: grid; place-items: center; }
+.sound svg { width: 20px; height: 20px; }
+.sound .off { display: none; }
+.sound[aria-pressed="false"] .on { display: none; }
+.sound[aria-pressed="false"] .off { display: inline; }
+.sound[aria-pressed="true"] { color: var(--accent); }
 
 form.add {
   position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
@@ -258,7 +265,12 @@ footer button:disabled { color: var(--muted); opacity: .5; cursor: default; }
 <div class="wrap">
   <header>
     <h1>To-do</h1>
-    <div class="tally" id="tally"><b>0</b> left</div>
+    <div class="hright">
+      <div class="tally" id="tally"><b>0</b> left</div>
+      <button type="button" class="sound" id="soundBtn" aria-pressed="true" aria-label="Sound on" title="Sound on">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8v4h3l4 3.5V4.5L6 8H3z" fill="currentColor" stroke="none"/><path class="on" d="M13 7.2a4 4 0 0 1 0 5.6M15.4 5a7 7 0 0 1 0 10"/><path class="off" d="M13.5 7.5l5 5M18.5 7.5l-5 5"/></svg>
+      </button>
+    </div>
   </header>
 
   <div class="tabs" role="tablist" aria-label="Views">
@@ -433,6 +445,38 @@ footer button:disabled { color: var(--muted); opacity: .5; cursor: default; }
     return new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
   }
 
+  // ---------- sound: a short chime when something is ticked off ----------
+  let actx = null, soundOn = true;
+  try { soundOn = localStorage.getItem("todo-sound") !== "0"; } catch (e) {}
+  function chime(big) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      const t = actx.currentTime + 0.01;
+      const notes = big ? [523.25, 659.25, 783.99, 1046.5] : [783.99, 1174.66];
+      const step = big ? 0.085 : 0.075, ring = big ? 0.9 : 0.45;
+      const out = actx.createGain(); out.gain.value = 0.9; out.connect(actx.destination);
+      notes.forEach((f, i) => {
+        const s0 = t + i * step;
+        [[f, "sine", 0.22], [f * 2, "triangle", 0.04]].forEach(([fr, type, peak]) => {
+          const o = actx.createOscillator(), g = actx.createGain();
+          o.type = type; o.frequency.value = fr;
+          g.gain.setValueAtTime(0.0001, s0);
+          g.gain.exponentialRampToValueAtTime(peak, s0 + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, s0 + ring);
+          o.connect(g); g.connect(out); o.start(s0); o.stop(s0 + ring + 0.05);
+        });
+      });
+    } catch (e) {}
+  }
+  function paintSound() {
+    const b = $("#soundBtn");
+    b.setAttribute("aria-pressed", String(soundOn));
+    b.setAttribute("aria-label", soundOn ? "Sound on" : "Sound off");
+    b.title = soundOn ? "Sound on" : "Sound off";
+  }
+
   // ---------- render ----------
   const AFFIRM_HABIT = "Read my affirmations aloud";
   const DEFAULT_DAILY = ["Out of bed when I wake, no phone in bed", "Workout", "Chin tucks", "Thumb pulling", "Parola / Duolingo", "BMS drill", "Meditate", AFFIRM_HABIT];
@@ -536,7 +580,7 @@ footer button:disabled { color: var(--muted); opacity: .5; cursor: default; }
       const c = document.createElement("button");
       c.className = "check"; c.type = "button"; c.innerHTML = tick;
       c.setAttribute("aria-label", (isDone ? "Mark not done today: " : "Mark done today: ") + t.text);
-      c.onclick = () => { store.update(t.id, { doneOn: isDone ? "" : t0 }); writeLog({ [t.id]: !isDone }); };
+      c.onclick = () => { if (!isDone) chime(doneN + 1 === items.length); store.update(t.id, { doneOn: isDone ? "" : t0 }); writeLog({ [t.id]: !isDone }); };
       const tx = document.createElement("div");
       tx.className = "text"; tx.textContent = t.text;
       const d = document.createElement("button");
@@ -867,7 +911,7 @@ footer button:disabled { color: var(--muted); opacity: .5; cursor: default; }
       const c = document.createElement("button");
       c.className = "check"; c.type = "button"; c.innerHTML = tick;
       c.setAttribute("aria-label", (t.done ? "Mark not done: " : "Mark done: ") + t.text);
-      c.onclick = () => store.update(t.id, { done: !t.done, doneAt: t.done ? 0 : Date.now() });
+      c.onclick = () => { if (!t.done) chime(doneN + 1 === items.length); store.update(t.id, { done: !t.done, doneAt: t.done ? 0 : Date.now() }); };
       const tx = document.createElement("div"); tx.className = "text"; tx.textContent = t.text;
       const tpl = templateFor(t.text);
       if (tpl) { const tg = document.createElement("span"); tg.className = "rtag"; tg.textContent = "Every week"; tx.appendChild(tg); }
@@ -994,7 +1038,7 @@ footer button:disabled { color: var(--muted); opacity: .5; cursor: default; }
     const c = document.createElement("button");
     c.className = "check"; c.type = "button"; c.innerHTML = tick;
     c.setAttribute("aria-label", (t.done ? "Mark not done: " : "Mark done: ") + t.text);
-    c.onclick = () => store.update(t.id, { done: !t.done, doneAt: t.done ? 0 : Date.now() });
+    c.onclick = () => { if (!t.done) chime(false); store.update(t.id, { done: !t.done, doneAt: t.done ? 0 : Date.now() }); };
     const tx = document.createElement("div");
     tx.className = "text"; tx.textContent = t.text;
     if ((key === "overdue" || key === "later") && t.due) {
@@ -1174,6 +1218,14 @@ footer button:disabled { color: var(--muted); opacity: .5; cursor: default; }
     $("#dNew").value = "";
     setTimeout(() => writeLog({}), 0);
   });
+  paintSound();
+  $("#soundBtn").addEventListener("click", () => {
+    soundOn = !soundOn;
+    try { localStorage.setItem("todo-sound", soundOn ? "1" : "0"); } catch (e) {}
+    paintSound();
+    if (soundOn) chime(false);
+  });
+
   // ---------- backup & restore ----------
   const bkNote = (m) => { $("#bkNote").textContent = m; };
   $("#bkCopy").addEventListener("click", () => {
