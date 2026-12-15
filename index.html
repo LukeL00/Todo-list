@@ -479,7 +479,7 @@ footer button:disabled { color: var(--muted); opacity: .5; cursor: default; }
 
   // ---------- render ----------
   const AFFIRM_HABIT = "Read my affirmations aloud";
-  const DEFAULT_DAILY = ["Out of bed when I wake, no phone in bed", "Workout", "Chin tucks", "Thumb pulling", "Parola / Duolingo", "BMS drill", "Meditate", AFFIRM_HABIT];
+  const DEFAULT_DAILY = ["Out of bed when I wake, no phone in bed", "Workout", "Chin tucks", "Parola / Duolingo", "BMS drill", "Meditate", AFFIRM_HABIT];
   const AFFIRMATIONS = [
     ["Every day", [
       "I am becoming the person who shows up, every single day.",
@@ -554,6 +554,7 @@ footer button:disabled { color: var(--muted); opacity: .5; cursor: default; }
     })],
     ["removedFascia", () => tasks.filter((t) => t.kind === "daily" && /fascia release/i.test(t.text)).forEach((t) => store.remove(t.id))],
     ["addedAffirmHabit", () => addDailyIfMissing(AFFIRM_HABIT)],
+    ["removedThumb", () => tasks.filter((t) => t.kind === "daily" && /^thumb pulling/i.test(t.text)).forEach((t) => store.remove(t.id))],
   ];
   function addMeditate() {
     const daily = tasks.filter((t) => t.kind === "daily");
